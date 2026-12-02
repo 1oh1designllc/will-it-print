@@ -106,6 +106,10 @@ export default function ResultV2({ job, verdict, headline, sub, primary, rows, o
     } catch { return ONE_OH_ONE_CONTACT; }
   })();
 
+  // When color is flagged (RGB/mixed), set expectations: the print-ready
+  // download fixes geometry, not color — we don't recolor the file.
+  const colorFlagged = rows.some((r) => r.label === 'Color' && r.status === 'warn');
+
   return (
     <main className={s.v2} style={{ '--tone': tone }}>
       {/* LEFT — verdict + primary action, on a frosted panel over the background */}
@@ -118,6 +122,12 @@ export default function ResultV2({ job, verdict, headline, sub, primary, rows, o
             : <p className={s.subline}>{sub}</p>}
           <button className={`${s.primary} ${primary.kind === 'ghost' ? s.ghost : ''}`} onClick={onFix}>{primary.label}</button>
           {primary.count && <span className={s.count}>{primary.count}</span>}
+          {colorFlagged && (
+            <p style={{ fontSize: 12.5, lineHeight: 1.5, color: '#5c5c62', margin: '12px 0 0', maxWidth: 340 }}>
+              The download adds bleed, crop marks &amp; sizing — it <b>doesn’t change your colors</b>. To fix RGB, convert to CMYK in your design app, or{' '}
+              <a href={fixHref} style={{ color: 'inherit', textDecoration: 'underline' }}>get the $49 fix</a>.
+            </p>
+          )}
           {onReset && <button className={s.reset} onClick={onReset}>← Check another file</button>}
         </div>
       </section>
