@@ -4,7 +4,18 @@
 
 // Where the 1Oh1 lead CTA on the result page points — the "Fix my file" page,
 // which carries the $49 fix offer, design tiers, and the pay/intake flow.
-export const ONE_OH_ONE_CONTACT = '/fix.html';
+//
+// Now the real page on the company site, which has a proper intake form
+// delivering to Formspree, rather than the local fix.html stopgap that could
+// only open a pre-filled mailto. The context this file's CTA already carries
+// in the query string (file, size, method, issues) is read by that page and
+// used to fill the form in, so nothing has to be typed twice. qty is still
+// sent and simply ignored there: the fix is priced per file, not per copy.
+//
+// public/fix.html is left in place deliberately. Nothing links to it now, but
+// it is the fallback if the company site is ever down, and removing it would
+// break any link already shared.
+export const ONE_OH_ONE_CONTACT = 'https://1oh1designllc.com/fix-my-file';
 
 // Donation button (Ko-fi / Buy Me a Coffee). Paste your link to switch it on,
 // e.g. 'https://ko-fi.com/1oh1design'. Empty = hidden.
