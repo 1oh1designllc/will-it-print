@@ -110,13 +110,21 @@ const cases = [
   { label: 'full-bleed fill, no bleed = still fixable', verdict: 'fixable',
     make: () => makePdf(252, 144, { trim: [0, 0, 252, 144], bleed: [0, 0, 252, 144] }, { cmykFill: [0.8, 0.2, 0.1, 0] }),
     check: (v) => v.rows.some((r) => r.label === 'Bleed' && r.status === 'fail' && r.fix) },
+  // Never silent on color: RGB on a DIGITAL method (which accepts RGB) must
+  // still raise a soft heads-up — a Color warn — while the verdict stays READY.
+  { label: 'RGB on digital = soft color heads-up, verdict ready', verdict: Verdict.READY,
+    intent: { trimSize: { width: 4 * IN, height: 6 * IN }, product: 'postcard', printMethod: 'digital', sides: 1, quantity: 1, requestedBleed: null },
+    make: () => makePdf(306, 450, { trim: [9, 9, 288, 432], bleed: [0, 0, 306, 450] }, { fill: [0.1, 0.3, 0.7] }),
+    check: (v) => v.rows.some((r) => r.label === 'Color' && r.status === 'warn' && /This is RGB|Usually fine/i.test(r.msg)) },
 ];
 
 let fail = 0;
 for (const c of cases) {
   const bytes = await c.make();
-  const doc = await parsePdf(bytes, 'test.pdf', intent);
-  const v = toView(runChecks(doc, ruleset, ALL), { filename: 'test.pdf', intent });
+  const useIntent = c.intent ?? intent;
+  const useRuleset = c.intent ? resolveRuleset(c.intent) : ruleset;
+  const doc = await parsePdf(bytes, 'test.pdf', useIntent);
+  const v = toView(runChecks(doc, useRuleset, ALL), { filename: 'test.pdf', intent: useIntent });
   const ok = v.verdict === c.verdict && c.check(v);
   if (!ok) fail++;
   console.log(`[${c.label}]  ${ok ? 'OK' : 'MISMATCH'}  -> ${v.verdict}`);

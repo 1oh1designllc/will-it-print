@@ -60,6 +60,13 @@ export const colorChecker = {
         out.push(unverified(ID, `Page ${pageNo}: couldn't read the color mode, so it couldn't be checked. Re-export as PDF/X, or tell us the intended color mode.`, {
           page: page.index, detail,
         }));
+      } else if (cs === ColorSpace.RGB && allowed.includes(ColorSpace.RGB)) {
+        // Digital / large-format accept RGB — but never go silent on color.
+        // A soft heads-up (not a blocker): it usually prints fine, yet colors
+        // can still shift, and converting gives exact control.
+        out.push(warn(ID, `Page ${pageNo}: this is RGB. Most digital and large-format presses handle it, but colors can still shift slightly versus CMYK — convert to CMYK in your design app if you want exact control.`, {
+          page: page.index, detail: { ...detail, soft: true },
+        }));
       } else if (allowed.includes(cs)) {
         out.push(pass(ID, `Page ${pageNo}: ${NAME[cs]} — correct for this print method.`, {
           page: page.index, detail,
