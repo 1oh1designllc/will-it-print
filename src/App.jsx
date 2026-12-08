@@ -177,7 +177,7 @@ function LimitGate({ onBack }) {
   return (
     <div style={{ position: 'relative', zIndex: 2, maxWidth: 560, margin: '48px auto', padding: '0 20px', fontFamily: FONT, textAlign: 'center' }}>
       <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 18 }}>
-        {['#00AEEF', '#EC008C', '#FFE000', '#15161A'].map((c) => (
+        {['#00AEEF', '#EC008C', '#FFF200', '#15161A'].map((c) => (
           <span key={c} style={{ width: 26, height: 10, background: c, display: 'block' }} />
         ))}
       </div>
