@@ -1,7 +1,7 @@
 /* Shared style for Will It Print? education / SEO articles. On-brand with the
    app and the guide: Archivo, ink + CMYK accents, paper ground, crisp cards. */
-:root{ --ink:#15161A; --graphite:#4A4A50; --hair:#E7E6E1; --paper:#F6F6F3;
-  --c:#00AEEF; --m:#EC008C; --y:#FFE000; --yes:#1E7A4D; --bw:2.5pt; }
+:root{ --ink:#000000; --graphite:#4A4A50; --hair:#E7E6E1; --paper:#F6F6F3;
+  --c:#00AEEF; --m:#EC008C; --y:#FFF200; --yes:#1E7A4D; --bw:2.5pt; }
 *{ box-sizing:border-box; }
 html,body{ margin:0; }
 body{ font-family:"Archivo",system-ui,sans-serif; color:var(--ink); background:var(--paper);

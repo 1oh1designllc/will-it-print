@@ -1,5 +1,5 @@
 .result{
-  --ink:#15161A; --graphite:#5B5B63; --sheet:#fff; --hair:#E7E6E1;
+  --ink:#000000; --graphite:#5B5B63; --sheet:#fff; --hair:#E7E6E1;
   --focus:#00A0C6; --bw:2.5pt;                 /* crisp box border (≈3.3px) */
   --yes:#1E7A4D; --almost:#B0761A; --maybe:#2C6DA6; --no:#C33C33;
   position:relative; z-index:1; background:transparent; color:var(--ink); min-height:100vh;

@@ -3,7 +3,7 @@
    the verdict headline sits on a frosted panel at the left. Self-contained
    so the current Result.jsx stays untouched (easy revert). */
 .v2{
-  --ink:#15161A; --muted:#71727B; --line:#E8E7E2; --line-soft:#F0EFEA; --card:#fff;
+  --ink:#000000; --muted:#71727B; --line:#E8E7E2; --line-soft:#F0EFEA; --card:#fff;
   --yes:#1E7A4D; --amber:#B9791C; --grey:#6B6C74; --no:#C33C33;
   --cyan:#00AEEF; --magenta:#EC008C;
   position:relative; z-index:2; min-height:100vh;
@@ -16,6 +16,10 @@
   padding:clamp(18px,4vh,36px) clamp(16px,4vw,52px);}
 .leftIn{background:#fff; border:1px solid #ECEBE6; box-shadow:0 26px 64px rgba(20,20,35,.22);
   padding:clamp(24px,3vw,38px); max-width:506px; width:100%;}
+/* site signature: CMYK process bar across the top of the verdict card */
+.leftIn::before{content:""; display:block; height:9px;
+  margin:calc(-1 * clamp(24px,3vw,38px)) calc(-1 * clamp(24px,3vw,38px)) clamp(18px,2vw,26px);
+  background:linear-gradient(90deg,#00AEEF 0 25%,#EC008C 0 50%,#FFF200 0 75%,#000 0 100%);}
 .eyebrow{margin:0 0 10px; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);}
 .eyebrow b{color:var(--ink);}
 .headline{font-family:"Archivo",sans-serif; font-weight:900; letter-spacing:-.03em; line-height:1.0;

@@ -121,8 +121,8 @@ function Footer({ v2, bgMode, setBg, shop }) {
   }
   const pill = (on) => ({ cursor: 'pointer', border: 0, fontFamily: FONT, fontWeight: 800, fontSize: 12,
     padding: '6px 13px', borderRadius: 999,
-    background: on ? (dark ? '#fff' : '#15161A') : 'transparent',
-    color: on ? (dark ? '#15161A' : '#fff') : txt });
+    background: on ? (dark ? '#fff' : '#000000') : 'transparent',
+    color: on ? (dark ? '#000000' : '#fff') : txt });
   return (
     <footer style={{ position: 'sticky', bottom: 0, zIndex: 6, width: '100%',
       background: dark ? 'rgba(14,15,19,.82)' : 'rgba(242,243,245,.9)',
@@ -163,7 +163,7 @@ function MeterBar() {
           </span>
           {PRO_SUB_LINK && (
             <a href={PRO_SUB_LINK} target="_blank" rel="noopener noreferrer"
-              style={{ marginLeft: 'auto', fontWeight: 800, color: '#fff', background: '#15161A',
+              style={{ marginLeft: 'auto', fontWeight: 800, color: '#fff', background: '#000000',
                 textDecoration: 'none', padding: '6px 13px', borderRadius: 100 }}>Go Pro · $9/mo →</a>
           )}
         </>
@@ -177,11 +177,11 @@ function LimitGate({ onBack }) {
   return (
     <div style={{ position: 'relative', zIndex: 2, maxWidth: 560, margin: '48px auto', padding: '0 20px', fontFamily: FONT, textAlign: 'center' }}>
       <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 18 }}>
-        {['#00AEEF', '#EC008C', '#FFF200', '#15161A'].map((c) => (
+        {['#00AEEF', '#EC008C', '#FFF200', '#000000'].map((c) => (
           <span key={c} style={{ width: 26, height: 10, background: c, display: 'block' }} />
         ))}
       </div>
-      <h2 style={{ fontSize: 26, fontWeight: 900, letterSpacing: '-.02em', color: '#15161A', margin: '0 0 10px' }}>
+      <h2 style={{ fontSize: 26, fontWeight: 900, letterSpacing: '-.02em', color: '#000000', margin: '0 0 10px' }}>
         You’ve used your {FREE_LIMIT} free check{FREE_LIMIT === 1 ? '' : 's'} this month
       </h2>
       <p style={{ fontSize: 15.5, color: '#2C2C31', margin: '0 0 22px', lineHeight: 1.5 }}>
@@ -330,7 +330,7 @@ export default function App() {
           padding: '10px 20px', background: 'rgba(255,255,255,.82)', backdropFilter: 'blur(8px)',
           borderBottom: '1px solid rgba(0,0,0,.06)', fontFamily: FONT, fontSize: 12 }}>
           <button onClick={reset} style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 100, cursor: 'pointer',
-            border: '1px solid #17161A', background: '#fff', color: '#17161A', fontWeight: 600 }}>← Check another file</button>
+            border: '1px solid #000000', background: '#fff', color: '#000000', fontWeight: 600 }}>← Check another file</button>
         </nav>
       )}
 
