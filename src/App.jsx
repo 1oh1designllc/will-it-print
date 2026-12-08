@@ -343,7 +343,7 @@ export default function App() {
         : stage === 'error' ? <Panel title="Couldn't read that file" body={error} />
         : <ResultView {...job.view} onFix={onFix} onReset={reset} previews={job.previews} fits={job.fits}
             fitMode={fitMode} onFitMode={setFitMode}
-            rotation={rotation} onRotate={rotate} shop={SHOP} />}
+            rotation={rotation} onRotate={rotate} shop={SHOP} source={job.source} />}
 
       <Footer v2={USE_V2} bgMode={bgMode} setBg={setBg} shop={SHOP} />
 

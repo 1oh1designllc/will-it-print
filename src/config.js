@@ -26,6 +26,20 @@ export const DONATE_URL = 'https://ko-fi.com/1oh1designllc';
 // Empty = the email capture is hidden.
 export const EMAIL_ENDPOINT = 'https://formspree.io/f/mvkzlyoy';
 
+// "Send this file for a fix" — the opt-in upload on the result screen. The file
+// is only uploaded when the customer clicks send (checking stays in-browser).
+// This points at the same Formspree form the company site's "Fix my file" page
+// uses ("Fix my file — job requests", notifies 1oh1designllc@gmail.com), so a
+// request from the tool lands in the same inbox — with the file attached and the
+// check results in the body, so nothing has to be re-typed or re-hosted.
+//
+// IMPORTANT: receiving the actual file needs file uploads enabled on the
+// Formspree plan (their paid tier). Without it the text still arrives but the
+// attachment is dropped. If you turn on "Restrict submissions to domain" on this
+// form, add willitprint.io alongside 1oh1designllc.com or tool uploads are blocked.
+// Empty string = the send-for-fix panel is hidden.
+export const SEND_FIX_ENDPOINT = 'https://formspree.io/f/xbgyrrjr';
+
 // "Get it printed" partner, shown on ready / almost verdicts (the moment the
 // file is press-ready). Swap PRINT_PARTNER_URL for a referral / UTM link once
 // you've set up a commission arrangement, so orders are tracked to you.

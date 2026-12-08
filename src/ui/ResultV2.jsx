@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import s from './ResultV2.module.css';
-import { ONE_OH_ONE_CONTACT, DONATE_URL, EMAIL_ENDPOINT, PRINT_PARTNER_NAME, PRINT_PARTNER_URL,
+import { ONE_OH_ONE_CONTACT, DONATE_URL, EMAIL_ENDPOINT, SEND_FIX_ENDPOINT, PRINT_PARTNER_NAME, PRINT_PARTNER_URL,
   PRINT_PARTNER_REF, PRINT_PARTNER_CODE, PRINT_PARTNER_OFFER, PRINT_PARTNER_BEACON } from '../config.js';
 import { orderLink, countOrderClick } from '../shops.js';
 
@@ -74,8 +74,92 @@ function EmailCapture({ job, verdict }) {
   );
 }
 
+// Opt-in "send this file to 1Oh1 for a fix" — closes the gap where the customer
+// had to re-host or email the file themselves. The check runs entirely in the
+// browser; the file is uploaded ONLY when they fill this in and hit send, with
+// the check results attached so nothing has to be re-typed.
+function SendFix({ source, rows, verdict, job }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  const [state, setState] = useState('idle'); // idle | sending | done | error
+  const [err, setErr] = useState('');
+  if (!SEND_FIX_ENDPOINT || !source || !source.bytes) return null;
+
+  const mime = source.kind === 'pdf' ? 'application/pdf'
+    : source.imageType === 'png' ? 'image/png'
+    : source.imageType === 'tiff' ? 'image/tiff' : 'image/jpeg';
+
+  const summary = (() => {
+    const lines = rows.map((r) => `- ${r.label}: ${r.msg}`);
+    return [
+      `Verdict: ${VERDICT_PILL[verdict] || verdict}`,
+      `File: ${job.file}`,
+      [job.size, job.method].filter(Boolean).join(' · '),
+      '', 'Checks:', ...lines,
+    ].filter((x) => x !== undefined).join('\n');
+  })();
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!name || !email || state === 'sending') return;
+    setState('sending'); setErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', new Blob([source.bytes], { type: mime }), source.name);
+      fd.append('name', name);
+      fd.append('email', email);
+      fd.append('_subject', `Will It Print? — fix request: ${source.name}`);
+      fd.append('filename', source.name);
+      fd.append('verdict', VERDICT_PILL[verdict] || verdict);
+      fd.append('check results', summary);
+      if (note) fd.append('note', note);
+      const res = await fetch(SEND_FIX_ENDPOINT, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
+      if (!res.ok) {
+        let m = `${res.status}`;
+        try { const j = await res.json(); if (j?.errors?.length) m = j.errors.map((x) => x.message).join(', '); } catch { /* ignore */ }
+        throw new Error(m);
+      }
+      setState('done');
+    } catch (e2) { setErr((e2 && e2.message) || 'upload failed'); setState('error'); }
+  };
+
+  if (state === 'done') return (
+    <div className={s.sendDone}>
+      <b>Got it — your file’s on its way to 1Oh1.</b>
+      <span>We’ll reach out at {email}. Your file stayed in your browser until you hit send.</span>
+    </div>
+  );
+
+  if (!open) return (
+    <button type="button" className={s.sendOpen} onClick={() => setOpen(true)}>
+      Send this file to 1Oh1 to fix — no re-upload →
+    </button>
+  );
+
+  return (
+    <form className={s.sendBox} onSubmit={submit}>
+      <p className={s.sendLead}><b>Send it straight to 1Oh1 to fix.</b> The file you just checked uploads directly — no hosting it somewhere or digging up an email.</p>
+      <div className={s.sendRow}>
+        <input className={s.sendIn} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required aria-label="Your name" />
+        <input className={s.sendIn} type="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Your email" />
+      </div>
+      <textarea className={s.sendNote} placeholder="Anything 1Oh1 should know? (optional)" value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Note (optional)" />
+      <div className={s.sendActions}>
+        <button type="submit" className={s.sendBtn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : `Send ${source.name}`}</button>
+        <button type="button" className={s.sendCancel} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+      {state === 'error' && (
+        <p className={s.sendErr}>Couldn’t upload{err ? ` (${err})` : ''}. You can email it to <a href="mailto:info@1oh1designllc.com?subject=Will%20It%20Print%3F%20fix%20request">info@1oh1designllc.com</a> instead.</p>
+      )}
+      <p className={s.sendPriv}>Checking stays in your browser. Sending uploads your file to 1Oh1 Design — only when you click send.</p>
+    </form>
+  );
+}
+
 export default function ResultV2({ job, verdict, headline, sub, primary, rows, onFix, onReset,
-  previews, fits, fitMode, onFitMode, rotation = 0, onRotate, shop = null, headsUp = 0 }) {
+  previews, fits, fitMode, onFitMode, rotation = 0, onRotate, shop = null, headsUp = 0, source = null }) {
   const tone = TONE[verdict] || TONE.ready;
   const needsFit = !!fits && rows.some((r) => r.chooseFit);
   const hasPreview = !!previews && previews.length > 0;
@@ -218,6 +302,7 @@ export default function ResultV2({ job, verdict, headline, sub, primary, rows, o
                   <span>{verdict === 'ready' ? 'Need your next piece designed right the first time?' : '1Oh1 Design can fix the file and hand it back press-ready.'}</span></span>
                 <a className={s.leadBtn} href={fixHref}>{verdict === 'ready' ? 'Work with 1Oh1' : 'Have 1Oh1 fix it'}</a>
               </div>
+              {verdict !== 'ready' && <SendFix source={source} rows={rows} verdict={verdict} job={job} />}
               <EmailCapture job={job} verdict={verdict} />
               <div className={s.supportRow}>
                 {DONATE_URL && <a className={s.donate} href={DONATE_URL} target="_blank" rel="noopener noreferrer">☕ Support the tool</a>}
