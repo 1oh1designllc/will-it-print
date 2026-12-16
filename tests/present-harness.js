@@ -34,11 +34,16 @@ const img96 = { id: 'photo', nativeWidthPx: 336, nativeHeightPx: 192, placedWidt
 const cases = [
   { label: 'fixable (short bleed + RGB)', vkey: 'fixable',
     doc: buildPdfModel([{ media: BLEED_SHORT, trim: TRIM, bleed: BLEED_SHORT, colorSpace: ColorSpace.RGB }], 'card.pdf', intent),
-    check: (v) => v.rows.some((r) => r.fix) && v.primary.label === 'Fix everything I can' && /fix/.test(v.primary.count) },
+    check: (v) => v.rows.some((r) => r.fix) && v.primary.label === 'Fix it and download' && /fix/.test(v.primary.count)
+      && v.legacyPrimary.label === 'Fix everything I can' },
   { label: 'needs (96 dpi image)', vkey: 'needs',
     doc: buildPdfModel([{ media: BLEED_OK, trim: TRIM, bleed: BLEED_OK, colorSpace: ColorSpace.CMYK, images: [img96] }], 'card.pdf', intent),
-    check: (v) => v.primary.kind === 'solid' && v.primary.label === 'Download anyway' && v.primary.lowRes === true
-      && v.lowRes === true && v.rows.some((r) => r.label === 'Resolution' && r.guidance && !r.fix) },
+    // The headline names the real problem; the first button hands it to 1Oh1,
+    // and the download is the second button, still behind the low-res warning.
+    check: (v) => v.headline === 'Not yet. Your image needs a fix.'
+      && v.primary.action === 'fix' && v.secondary && v.secondary.lowRes === true
+      && v.legacyPrimary.label === 'Download anyway' && v.legacyPrimary.lowRes === true
+      && v.lowRes === true && v.rows.some((r) => r.label === 'Resolution' && r.guidance && !r.fix && r.short) },
   { label: 'unverified (unreadable color)', vkey: 'unverified',
     doc: buildPdfModel([{ media: BLEED_OK, trim: TRIM, bleed: BLEED_OK, colorSpace: ColorSpace.UNKNOWN }], 'card.pdf', intent),
     check: (v) => v.rows.some((r) => r.label === 'Color' && r.status === 'unverified') },
@@ -49,7 +54,7 @@ for (const c of cases) {
   const result = runChecks(c.doc, ruleset, ALL);
   const v = toView(result, { filename: c.doc.meta.filename, intent });
 
-  const copyOk = v.rows.every((r) => r.label && r.msg && r.why); // no undefined copy
+  const copyOk = v.rows.every((r) => r.label && r.title && r.short && r.msg && r.why); // no undefined copy
   const ok = v.verdict === c.vkey && copyOk && c.check(v);
   if (!ok) fail++;
 

@@ -1,0 +1,106 @@
+/* Shell — the 1Oh1 layout shared by the home and results screens: a black
+   rail, one white card on the left, a big black panel on the right, and the
+   CMYK bar along the bottom. Brand rules: Archivo, squared corners, 2px black
+   borders, no shadows, gradients, pills or tinted backgrounds. */
+.shell{
+  --ink:#000000; --grey:#666666; --hair:#E6E6E6; --c:#00AEEF; --m:#EC008C; --y:#FFF200;
+  --ok:#1E7A4D; --warn:#945600; --bad:#C8102E;
+  display:grid; grid-template-columns:72px minmax(0,1fr); min-height:100vh;
+  font-family:"Archivo",system-ui,sans-serif; color:var(--ink); background:#fff;
+  -webkit-font-smoothing:antialiased;
+}
+.noRail{grid-template-columns:minmax(0,1fr);}
+.shell a{color:var(--ink);}
+.shell a:hover{color:var(--grey);}
+.shell button,.shell input,.shell select{font-family:inherit;}
+.shell :global(button):focus-visible,.shell :global(input):focus-visible,
+.shell :global(select):focus-visible,.shell :global(a):focus-visible{outline:3px solid var(--c); outline-offset:2px;}
+
+/* rail */
+.rail{background:#000; display:flex; flex-direction:column; align-items:stretch; gap:8px;
+  padding:20px 0; position:sticky; top:0; height:100vh;}
+.railLogo{width:52px; height:auto; align-self:center; margin-bottom:20px; display:block;}
+.railLink{display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 0;
+  color:#fff !important; text-decoration:none; font-size:12px; font-weight:700;}
+.railLink:hover{background:#1A1A1A;}
+.railOn{background:#fff; color:#000 !important; font-weight:800;}
+.railOn:hover{background:#fff;}
+
+/* main: white column + black panel */
+.main{position:relative; display:grid; grid-template-columns:560px minmax(0,1fr); min-height:100vh; padding-bottom:12px;}
+.white{display:flex; flex-direction:column; justify-content:space-between; gap:32px; padding:72px 72px 32px 64px;}
+.wide .white{padding:40px 48px 32px 48px;}
+.ink{background:#000; color:#fff; position:relative; min-width:0;}
+.ink a{color:#fff;}
+.cmyk{position:absolute; left:0; right:0; bottom:0; height:12px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));}
+.cmyk span:nth-child(1),.bar span:nth-child(1){background:var(--c);}
+.cmyk span:nth-child(2),.bar span:nth-child(2){background:var(--m);}
+.cmyk span:nth-child(3),.bar span:nth-child(3){background:var(--y);}
+.cmyk span:nth-child(4),.bar span:nth-child(4){background:#000;}
+
+/* card */
+.card{width:100%; max-width:424px; background:#fff; border:2px solid #000;}
+.wide .card{max-width:464px;}
+.bar{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); height:6px;}
+.cardIn{padding:24px; display:flex; flex-direction:column; gap:18px;}
+
+.foot{display:flex; flex-wrap:wrap; gap:8px 16px; font-size:13px; color:var(--grey);}
+.foot a{color:var(--grey);}
+
+/* shared pieces */
+.logo{width:104px; height:auto; display:block;}
+.shopLogo{width:clamp(150px,20vw,200px); height:auto; display:block;}
+.status{border-left:4px solid var(--ok); padding:8px 12px; font-size:14px; line-height:20px; margin:0;}
+.status.bad{border-left-color:var(--bad);}
+.h2{margin:0; font-size:32px; line-height:1.05; font-weight:900; letter-spacing:-.02em;}
+.p{margin:0; font-size:15px; line-height:22px;}
+.btn{display:flex; align-items:center; justify-content:center; text-align:center; height:56px; padding:0 16px;
+  background:#000; color:#fff !important; border:2px solid #000; border-radius:0; font-size:18px; font-weight:800;
+  cursor:pointer; text-decoration:none;}
+.btn:hover{background:#1A1A1A;}
+.btn:disabled{background:#fff; color:var(--grey) !important; border-color:var(--grey); cursor:not-allowed;}
+.btnGhost{height:52px; background:#fff; color:#000 !important; font-size:16px;}
+.btnGhost:hover{background:#fff; text-decoration:underline;}
+.textBtn{background:none; border:0; padding:10px 0; font-size:14px; font-weight:700; text-decoration:underline;
+  cursor:pointer; color:#000; align-self:flex-start;}
+.small{font-size:12px; line-height:18px; color:var(--grey); margin:0;}
+
+/* black panel: meter + hero */
+.meter{position:absolute; top:24px; right:40px; display:flex; align-items:center; gap:20px; font-size:14px; font-weight:700; z-index:2;}
+.goPro{background:var(--y); color:#000 !important; text-decoration:none; font-weight:800; font-size:15px; padding:12px 18px;}
+.goPro:hover{background:#fff;}
+.hero{display:flex; flex-direction:column; justify-content:space-between; gap:48px; min-height:100%;
+  padding:112px 64px 64px 72px; box-sizing:border-box;}
+.heroText{display:flex; flex-direction:column; gap:20px; max-width:640px;}
+.h1{margin:0; font-size:clamp(56px,7.8vw,112px); line-height:.92; font-weight:900; letter-spacing:-.03em;}
+.lede{margin:0; font-size:19px; line-height:28px; max-width:520px;}
+.heroFoot{display:flex; justify-content:space-between; align-items:flex-end; gap:32px; flex-wrap:wrap;}
+.tip{width:216px; border:2px solid #fff; padding:20px; display:flex; flex-direction:column; gap:10px; box-sizing:border-box;}
+.tipKick{font-size:13px; font-weight:800;}
+.tipTitle{font-size:21px; line-height:1.15; font-weight:800;}
+.tipBtn{align-self:flex-start; display:flex; align-items:center; gap:8px; background:var(--y); color:#000 !important;
+  text-decoration:none; font-weight:800; font-size:15px; padding:10px 16px; margin-top:6px;}
+.tipBtn:hover{background:#fff;}
+.diagram{width:100%; max-width:430px; height:auto; display:block;}
+
+@media (max-width:1180px){
+  .main{grid-template-columns:minmax(0,1fr);}
+  .white{padding:32px 24px 24px; align-items:center;}
+  .wide .white{padding:24px 16px;}
+  .card,.wide .card{max-width:560px;}
+  .foot{justify-content:center;}
+  .white{order:1;}
+  .ink{order:2;}
+  .hero{padding:96px 32px 40px;}
+  .meter{right:24px; left:24px; justify-content:flex-end; flex-wrap:wrap;}
+}
+@media (max-width:720px){
+  .shell{grid-template-columns:minmax(0,1fr);}
+  .rail{flex-direction:row; height:auto; position:static; padding:8px 12px; gap:4px; align-items:center;}
+  .railLogo{width:40px; margin:0 12px 0 0;}
+  .railLink{flex-direction:row; padding:8px 10px; gap:6px;}
+  .railLink svg{width:16px; height:16px;}
+  .hero{padding:88px 20px 32px;}
+  .meter{gap:12px; font-size:13px;}
+  .cardIn{padding:20px 16px;}
+}

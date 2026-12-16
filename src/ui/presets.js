@@ -66,5 +66,6 @@ export const customIntent = (c) => {
   // Custom size only collects what affects the file check (size + bleed).
   // Method/sides/qty are order details, not checks — default to the strict
   // offset profile (300 dpi target / CMYK) so the custom verdict is cautious.
-  return intent(+c.w * f, +c.h * f, 'offset', (+c.bleed || 0) * f, 'custom');
+  // A pro who names their press (c.method) gets that profile instead.
+  return intent(+c.w * f, +c.h * f, c.method || 'offset', (+c.bleed || 0) * f, 'custom');
 };

@@ -10,32 +10,30 @@ body{
 /* numbers (sizes, dpi, counts) line up cleanly in a proportional face */
 .tnum{ font-variant-numeric: tabular-nums; }
 
-/* --- low-resolution warning modal (modern, rounded) --- */
+/* --- low-resolution warning modal (1Oh1: squared, flat, no shadow) --- */
 .modalOverlay{
   position:fixed; inset:0; z-index:50; display:grid; place-items:center;
-  padding:24px; background:rgba(21,22,26,.5); backdrop-filter:blur(4px);
+  padding:24px; background:rgba(0,0,0,.6);
 }
 .modalBox{
   width:min(480px,100%); background:#fff; color:#000000;
-  border:3px solid #C33C33; border-radius:0; padding:26px 26px 22px;
-  box-shadow:0 30px 70px rgba(20,20,35,.28);
-  animation:modalRise .28s cubic-bezier(.2,.7,.2,1) both;
+  border:2px solid #000000; border-radius:0; padding:0 26px 22px;
 }
-@keyframes modalRise{from{opacity:0; transform:translateY(12px) scale(.98);} to{opacity:1; transform:none;}}
+.modalBar{ display:grid; grid-template-columns:repeat(4,1fr); height:8px; margin:0 -26px 22px; }
+.modalBar span:nth-child(1){background:#00AEEF} .modalBar span:nth-child(2){background:#EC008C}
+.modalBar span:nth-child(3){background:#FFF200} .modalBar span:nth-child(4){background:#000000}
 .modalTitle{
-  font-family:"Archivo",sans-serif; font-weight:800; font-size:21px;
-  letter-spacing:-.01em; margin:0 0 12px; color:#C33C33;
+  font-family:"Archivo",sans-serif; font-weight:900; font-size:22px;
+  letter-spacing:-.01em; margin:0 0 12px; color:#C8102E;
 }
-.modalBody{ font-size:14px; line-height:1.55; margin:0 0 22px; color:#5B5B63; }
+.modalBody{ font-size:14px; line-height:1.55; margin:0 0 22px; color:#000000; }
 .modalBody b{ color:#000000; font-weight:700; }
 .modalActions{ display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; }
 .modalBtn{
   font:700 14px "Archivo",sans-serif; padding:12px 20px; border-radius:0;
-  border:2px solid #000000; cursor:pointer; transition:transform .14s ease, background .14s ease;
+  border:2px solid #000000; cursor:pointer;
 }
-.modalBtn:hover{ transform:translateY(-1px); }
+.modalBtn:hover{ text-decoration:underline; }
 .modalGhost{ background:#fff; color:#000000; }
-.modalGhost:hover{ background:rgba(0,0,0,.05); }
-.modalSolid{ background:#C33C33; border-color:#C33C33; color:#fff; }
-.modalSolid:hover{ background:#a62f27; }
+.modalSolid{ background:#C8102E; border-color:#C8102E; color:#fff; }
 .modalBtn:focus-visible{ outline:2px solid #00A0C6; outline-offset:2px; }
