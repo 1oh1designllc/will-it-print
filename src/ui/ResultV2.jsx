@@ -266,7 +266,11 @@ export default function ResultV2({ job, verdict, headline, sub, primary, seconda
     if (inset > 2) trimBox = box(T.x, T.y, T.width, T.height);
   }
   const hasPreview = !!previews && previews.length > 0;
-  const fileSrc = hasPreview ? previews[Math.min(page, previews.length - 1)] : null;
+  // Wrong shape: show the art the way the chosen fit puts it on the ordered
+  // size, so the picture changes with Fit / Stretch / Fill.
+  const fitSrc = needsFit && page === 0 ? fits[fitMode] : null;
+  const fitMeta = fitSrc ? FIT_META.find(([k]) => k === fitMode) : null;
+  const fileSrc = fitSrc || (hasPreview ? previews[Math.min(page, previews.length - 1)] : null);
   const canRotate = !!onRotate && (hasPreview || !!fits);
   const showDl = canDownload && view === 'download';
 
@@ -343,11 +347,11 @@ export default function ResultV2({ job, verdict, headline, sub, primary, seconda
           {!showDl ? (
             fileSrc ? (
               <div className={s.stage}>
-                <div className={s.art}>
-                  <img src={fileSrc} alt={`Your file${previews.length > 1 ? `, page ${page + 1}` : ''} as uploaded`} />
-                  {bleedBox && <span aria-hidden="true" className={s.bleedLine} style={bleedBox} />}
-                  {trimBox && <span aria-hidden="true" className={s.trimLine} style={trimBox} />}
-                  {pins.map((p) => (
+                <div className={`${s.art} ${fitSrc ? s.artFit : ''}`}>
+                  <img src={fileSrc} alt={fitMeta ? `Your file on your ordered size, using ${fitMeta[1]}` : `Your file${previews?.length > 1 ? `, page ${page + 1}` : ''} as uploaded`} />
+                  {!fitSrc && bleedBox && <span aria-hidden="true" className={s.bleedLine} style={bleedBox} />}
+                  {!fitSrc && trimBox && <span aria-hidden="true" className={s.trimLine} style={trimBox} />}
+                  {!fitSrc && pins.map((p) => (
                     <button key={p.id} type="button" className={`${s.pin} ${openId === p.row.id ? s.pinOn : ''}`}
                       style={{ left: p.left, top: p.top }} aria-label={`Mark ${p.n}: ${p.row.title}, ${p.row.short}`}
                       onClick={() => setOpenId(p.row.id)}>{p.n}</button>
@@ -359,6 +363,9 @@ export default function ResultV2({ job, verdict, headline, sub, primary, seconda
             <div className={s.stage}><div className={s.art}><img src={dl.src} alt="Your file as the download gives it, with bleed and crop marks added" /></div></div>
           ) : (
             <p className={s.noPrev}>{dl.state === 'error' ? 'Couldn’t build a preview of the download. The download itself may still work.' : 'Building your download preview…'}</p>
+          )}
+          {!showDl && fitMeta && (
+            <p className={s.fitCap} aria-live="polite">Shown on your ordered size: <b>{fitMeta[1]}</b>. Pick another way on the right.</p>
           )}
           {!showDl && previews && previews.length > 1 && (
             <div className={s.pages} role="group" aria-label="Pages">
@@ -372,7 +379,7 @@ export default function ResultV2({ job, verdict, headline, sub, primary, seconda
         </div>
 
         <div className={s.side}>
-          {!showDl && pinned.length > 0 && (
+          {!showDl && !fitSrc && pinned.length > 0 && (
             <>
               <span className={s.kick}>MARKED ON YOUR FILE</span>
               {pinned.map((r) => (

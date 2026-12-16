@@ -100,3 +100,8 @@ textarea.in{height:auto; padding:8px 10px; resize:vertical; font-family:inherit;
   .stage{padding:20px 12px;}
   .side{flex-basis:100%; padding-top:0;}
 }
+
+/* Wrong-shape preview: the ordered size outlined, art placed by the chosen fit */
+.artFit{outline:2px solid #fff; outline-offset:0;}
+.fitCap{margin:10px 0 0; font-size:13px; line-height:18px; color:#fff;}
+.fitCap b{font-weight:800;}
