@@ -51,8 +51,8 @@ textarea.in{height:auto; padding:8px 10px; resize:vertical; font-family:inherit;
 .toggle .tOn,.pages .tOn{background:#fff; color:#000;}
 .pages{margin-top:16px;}
 
-.stageRow{display:flex; gap:40px; align-items:flex-start; flex-wrap:wrap;}
-.stageCol{flex:0 1 480px; min-width:0;}
+.stageRow{display:flex; gap:32px; align-items:flex-start; flex-wrap:wrap;}
+.stageCol{flex:1 1 300px; max-width:480px; min-width:0;}
 .stage{padding:28px; display:flex; justify-content:center;}
 .art{position:relative; display:inline-block; max-width:100%; line-height:0;}
 .art img{display:block; max-width:100%; max-height:600px; width:auto; height:auto; outline:1px solid #fff;}

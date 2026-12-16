@@ -39,7 +39,7 @@ function word(r) {
 }
 function move(r) {
   if (r.guidance) return r.guidance;
-  if (r.chooseFit) return 'Pick how it fits on the right. The download uses your choice.';
+  if (r.chooseFit) return 'Pick how it fits next to your preview. The download uses your choice.';
   if (r.fix) return FIX_MOVE[r.fix.label] || 'Nothing. The download handles it.';
   if (r.status === 'pass') return 'Nothing to do.';
   return 'Nothing needed. Just know it before you send.';
@@ -365,7 +365,7 @@ export default function ResultV2({ job, verdict, headline, sub, primary, seconda
             <p className={s.noPrev}>{dl.state === 'error' ? 'Couldn’t build a preview of the download. The download itself may still work.' : 'Building your download preview…'}</p>
           )}
           {!showDl && fitMeta && (
-            <p className={s.fitCap} aria-live="polite">Shown on your ordered size: <b>{fitMeta[1]}</b>. Pick another way on the right.</p>
+            <p className={s.fitCap} aria-live="polite">Shown on your ordered size: <b>{fitMeta[1]}</b>. Pick another way under How it fits.</p>
           )}
           {!showDl && previews && previews.length > 1 && (
             <div className={s.pages} role="group" aria-label="Pages">
