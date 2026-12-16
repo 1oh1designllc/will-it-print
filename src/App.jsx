@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import Intake from './ui/Intake.jsx';
+import Home, { NoteScreen } from './ui/Home.jsx';
+import { shell as sh } from './ui/Shell.jsx';
 import Result from './ui/Result.jsx';
 import ResultV2 from './ui/ResultV2.jsx';
-import BackdropV2 from './ui/BackdropV2.jsx';
 import Press from './ui/Press.jsx';
 import { activeShop } from './shops.js';
 import { consumeUnlock, blocked, recordCheck, metered, isPro, checksLeft, FREE_LIMIT, PRO_SUB_LINK } from './meter.js';
@@ -10,14 +11,13 @@ import { consumeUnlock, blocked, recordCheck, metered, isPro, checksLeft, FREE_L
 // Honor a ?pro=<token> unlock link once, at load, before anything renders.
 const JUST_UNLOCKED = consumeUnlock();
 
-// V2 (slide-in results + Paper/Ink background) is the default now.
+// The 1Oh1 layout (Shell: black rail, white card, black panel) is the default.
 // ?ui=legacy restores the original video/results page for comparison or rollback.
 let USE_V2 = true;
 try { USE_V2 = new URLSearchParams(window.location.search).get('ui') !== 'legacy'; } catch { /* ignore */ }
 // White-label instance (?shop=<id>) always uses the V2 UI.
 const SHOP = activeShop();
 if (SHOP) USE_V2 = true;
-const ResultView = USE_V2 ? ResultV2 : Result;
 import { toView } from './ui/present.js';
 import { parseRaster } from './parsers/raster.js';
 import { resolveRuleset } from './core/ruleset.js';
@@ -48,7 +48,8 @@ function LowResModal({ onCancel, onAccept }) {
   return (
     <div className="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="lrTitle" onClick={onCancel}>
       <div className="modalBox" onClick={(e) => e.stopPropagation()}>
-        <h2 id="lrTitle" className="modalTitle">Low resolution — print at your own risk</h2>
+        <div className="modalBar" aria-hidden="true"><span /><span /><span /><span /></div>
+        <h2 id="lrTitle" className="modalTitle">Low resolution. Print at your own risk.</h2>
         <p className="modalBody">
           This file’s images fall below the recommended resolution for the size you ordered, so it
           will likely look soft or pixelated in print. This app <b>cannot add detail that isn’t
@@ -91,11 +92,9 @@ const FOOT_LINKS = [
   ['mailto:info@1oh1designllc.com?subject=Will%20It%20Print%3F%20feedback', 'Feedback'],
 ];
 
-// Footer. In V2 it's a sticky bottom bar that stays with the user and carries
-// the Paper/Ink background toggle; otherwise the original centered footer.
-function Footer({ v2, bgMode, setBg, shop }) {
-  const dark = v2 && bgMode === 'ink';
-  const txt = dark ? '#C9CAD2' : '#4A4A50';
+// Footer for the legacy page (?ui=legacy). The new layout has its own footer in Shell.
+function Footer({ shop }) {
+  const txt = '#4A4A50';
   const link = { fontFamily: FONT, fontSize: 12.5, color: txt, fontWeight: 600, textDecoration: 'none' };
   const dots = { margin: '0 9px', opacity: .5 };
   const links = shop ? (
@@ -113,35 +112,9 @@ function Footer({ v2, bgMode, setBg, shop }) {
       <span style={{ color: txt, fontSize: 12.5 }}>© {new Date().getFullYear()} 1Oh1 Design LLC</span>
     </span>
   );
-  if (!v2) {
-    return (
-      <footer style={{ position: 'relative', zIndex: 1, textAlign: 'center', padding: '20px 16px 30px',
-        fontFamily: FONT, fontSize: 12.5, color: txt, textShadow: '0 1px 6px rgba(255,255,255,.95)' }}>{links}</footer>
-    );
-  }
-  const pill = (on) => ({ cursor: 'pointer', border: 0, fontFamily: FONT, fontWeight: 800, fontSize: 12,
-    padding: '6px 13px', borderRadius: 999,
-    background: on ? (dark ? '#fff' : '#000000') : 'transparent',
-    color: on ? (dark ? '#000000' : '#fff') : txt });
   return (
-    <footer style={{ position: 'sticky', bottom: 0, zIndex: 6, width: '100%',
-      background: dark ? 'rgba(14,15,19,.82)' : 'rgba(242,243,245,.9)',
-      backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
-      borderTop: dark ? '1px solid rgba(255,255,255,.08)' : '1px solid rgba(0,0,0,.07)',
-      padding: '9px max(16px,env(safe-area-inset-right,0px)) calc(9px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))' }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', alignItems: 'center',
-        justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-        {links}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: txt, opacity: .85 }}>Background</span>
-          <div style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 999,
-            background: dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.05)' }}>
-            <button onClick={() => setBg('paper')} style={pill(bgMode === 'paper')} aria-pressed={bgMode === 'paper'}>Paper</button>
-            <button onClick={() => setBg('ink')} style={pill(bgMode === 'ink')} aria-pressed={bgMode === 'ink'}>Ink</button>
-          </div>
-        </div>
-      </div>
-    </footer>
+    <footer style={{ position: 'relative', zIndex: 1, textAlign: 'center', padding: '20px 16px 30px',
+      fontFamily: FONT, fontSize: 12.5, color: txt }}>{links}</footer>
   );
 }
 
@@ -203,17 +176,28 @@ function LimitGate({ onBack }) {
   );
 }
 
+// Out-of-checks card for the new layout.
+function LimitCard({ onBack }) {
+  return (
+    <>
+      <h2 className={sh.h2}>You’ve used your {FREE_LIMIT} free check{FREE_LIMIT === 1 ? '' : 's'} this month</h2>
+      <p className={sh.p}>Go Pro for unlimited checks at $9 a month, and cancel anytime. It unlocks the moment you subscribe.</p>
+      {PRO_SUB_LINK && <a className={sh.btn} href={PRO_SUB_LINK} target="_blank" rel="noopener noreferrer">Go Pro · $9/mo</a>}
+      <button type="button" className={sh.textBtn} onClick={onBack}>Maybe later</button>
+      <p className={sh.small}>Your free checks reset on the 1st. Your files never leave your browser.</p>
+    </>
+  );
+}
+
 export default function App() {
   const [stage, setStage] = useState('intake');
   const [job, setJob] = useState(null);   // { view, doc, result, source, intent }
   const [error, setError] = useState('');
-  const [status, setStatus] = useState(JUST_UNLOCKED ? 'Pro unlocked — unlimited checks. ✓' : '');
+  const [status, setStatus] = useState(JUST_UNLOCKED ? 'Pro unlocked. Unlimited checks.' : '');
   const [fitMode, setFitMode] = useState('proportional'); // wrong-shape fit choice
   const [orig, setOrig] = useState(null);   // unrotated source + base intent
   const [rotation, setRotation] = useState(0); // artwork turns (0/90/180/270)
   const [showLowRes, setShowLowRes] = useState(false); // low-res download warning
-  const [bgMode, setBgMode] = useState(() => { try { return localStorage.getItem('wipBg') === 'ink' ? 'ink' : 'paper'; } catch { return 'paper'; } });
-  const setBg = (m) => { setBgMode(m); try { localStorage.setItem('wipBg', m); } catch { /* ignore */ } };
 
   const reset = () => {
     setStage('intake'); setJob(null); setError(''); setStatus('');
@@ -237,15 +221,17 @@ export default function App() {
     try {
       const { loadSourceImages, makeThumb, makeFitOptions } = await import('./ui/preview.js');
       const imgs = await loadSourceImages(source);
-      if (imgs.length) {
-        const previews = imgs.map((im) => makeThumb(im)).filter(Boolean);
+      if (!imgs.length) { setJob((j) => (j && j.source === source ? { ...j, previews: [] } : j)); return; }
+      {
+        // Big enough to read on the results panel, not just a thumbnail.
+        const previews = imgs.map((im) => makeThumb(im, USE_V2 ? 1000 : 320)).filter(Boolean);
         const wrongShape = view.rows.some((r) => r.chooseFit);
         // Larger render (560px) so the fit option also reads crisply when it
         // drives the main preview, not just the small radio thumbnails.
         const fits = wrongShape ? makeFitOptions(imgs[0], intent.trimSize.width, intent.trimSize.height, 560) : null;
         setJob((j) => (j && j.source === source ? { ...j, previews, fits } : j));
       }
-    } catch { /* no preview */ }
+    } catch { setJob((j) => (j && j.source === source ? { ...j, previews: j.previews || [] } : j)); }
   }
 
   async function handleAnalyze(file, intent) {
@@ -292,60 +278,101 @@ export default function App() {
     // other blockers: no export path
   }
 
-  // Build + download the print-ready PDF (applies fixable actions + marks + bleed).
+  // Build the print-ready PDF (applies fixable actions + marks + bleed).
   // Low-res files export as-is — nothing is upscaled.
+  async function buildExport(j, fm) {
+    // Wrong-shape files resolve via the chosen fit; everything else fills normally.
+    const wrongShape = j.view.rows.some((r) => r.chooseFit);
+    const fit = wrongShape ? fm : 'fill';
+    if (j.source.kind === 'pdf') {
+      const { renderPrintReadyPdf } = await import('./fix/render-pdf.js');
+      return renderPrintReadyPdf(j.source.bytes, j.doc, { fit });
+    }
+    const actions = j.result.findings.filter((f) => f.fixAction).map((f) => f.fixAction);
+    const plan = buildFixPlan(j.doc, actions);
+    const { renderPrintReady } = await import('./fix/render.js');
+    return { bytes: await renderPrintReady(plan, j.source, { fit }), notes: [] };
+  }
+  const isTiff = (j) => j.source.kind !== 'pdf' && j.source.imageType === 'tiff';
+
   async function doExport() {
     if (!job) return;
-    if (job.source.kind !== 'pdf' && job.source.imageType === 'tiff') { setStatus('Checks apply to TIFF, but print-ready export isn’t available for TIFF yet — export a PNG, JPG, or PDF.'); return; }
+    if (isTiff(job)) { setStatus('Checks apply to TIFF, but print-ready export isn’t available for TIFF yet. Export a PNG, JPG, or PDF.'); return; }
     const outName = job.source.name.replace(/\.[^.]+$/, '') + '-print-ready.pdf';
-    // Wrong-shape files resolve via the chosen fit; everything else fills normally.
-    const wrongShape = job.view.rows.some((r) => r.chooseFit);
-    const fit = wrongShape ? fitMode : 'fill';
     try {
-      if (job.source.kind === 'pdf') {
-        const { renderPrintReadyPdf } = await import('./fix/render-pdf.js');
-        const { bytes, notes } = await renderPrintReadyPdf(job.source.bytes, job.doc, { fit });
-        download(bytes, outName);
-        setStatus(`Saved a print-ready PDF. ${notes.join(' ')}`.trim());
-        return;
-      }
-      const actions = job.result.findings.filter((f) => f.fixAction).map((f) => f.fixAction);
-      const plan = buildFixPlan(job.doc, actions);
-      const { renderPrintReady } = await import('./fix/render.js');
-      const out = await renderPrintReady(plan, job.source, { fit });
-      download(out, outName);
-      setStatus(`Saved a print-ready PDF.`);
+      const { bytes, notes } = await buildExport(job, fitMode);
+      download(bytes, outName);
+      setStatus(`Saved a print-ready PDF. ${notes.join(' ')}`.trim());
     } catch (e) {
       setStatus(`Couldn’t build the print-ready file: ${e.message}`);
     }
   }
 
+  // "What you'll download": render page 1 of the real export, so the preview
+  // is exactly what the button gives them.
+  const getDownloadPreview = useCallback(async () => {
+    if (!job || isTiff(job)) return null;
+    const { bytes } = await buildExport(job, fitMode);
+    const { loadSourceImages, makeThumb } = await import('./ui/preview.js');
+    const imgs = await loadSourceImages({ kind: 'pdf', bytes }, 1);
+    return imgs[0] ? makeThumb(imgs[0], 1000) : null;
+  }, [job, fitMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (USE_V2) {
+    const v = job?.view;
+    const canDownload = !!job && !isTiff(job)
+      && (v.verdict === 'ready' || v.verdict === 'fixable' || !!v.secondary?.lowRes);
+    return (
+      <>
+        {stage === 'intake' ? <Home onAnalyze={handleAnalyze} shop={SHOP} status={status} />
+          : stage === 'limit' ? <NoteScreen shop={SHOP}><LimitCard onBack={reset} /></NoteScreen>
+          : stage === 'analyzing' ? (
+            <NoteScreen shop={SHOP}>
+              <h2 className={sh.h2} role="status">Checking your file…</h2>
+              <p className={sh.p}>About ten seconds. Your file stays in your browser.</p>
+            </NoteScreen>
+          ) : stage === 'error' ? (
+            <NoteScreen shop={SHOP}>
+              <h2 className={sh.h2}>Couldn’t read that file</h2>
+              <p className={sh.p}>{error}</p>
+              <button type="button" className={sh.btn} onClick={reset}>Try another file</button>
+            </NoteScreen>
+          ) : (
+            <ResultV2 {...v} onFix={onFix} onReset={reset} previews={job.previews} fits={job.fits}
+              fitMode={fitMode} onFitMode={setFitMode} rotation={rotation} onRotate={rotate} shop={SHOP}
+              source={job.source} status={status} canDownload={canDownload} getDownloadPreview={getDownloadPreview}
+              pages={job.doc.pages.map((p) => ({ media: p.media, trim: p.trim }))} />
+          )}
+        {showLowRes && (
+          <LowResModal onCancel={() => setShowLowRes(false)} onAccept={() => { setShowLowRes(false); doExport(); }} />
+        )}
+      </>
+    );
+  }
+
+  // ?ui=legacy — the original page, unchanged.
   return (
     <>
-      {/* V2 drops the video for a plain backdrop while the background direction
-          (Paper vs Ink) is being decided; live (non-V2) keeps the video. */}
-      {USE_V2 ? <BackdropV2 mode={bgMode} /> : <Press />}
-      {stage !== 'intake' && !(USE_V2 && stage === 'result') && (
+      <Press />
+      {stage !== 'intake' && stage !== 'result' && (
         <nav style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center',
-          padding: '10px 20px', background: 'rgba(255,255,255,.82)', backdropFilter: 'blur(8px)',
-          borderBottom: '1px solid rgba(0,0,0,.06)', fontFamily: FONT, fontSize: 12 }}>
-          <button onClick={reset} style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 100, cursor: 'pointer',
-            border: '1px solid #000000', background: '#fff', color: '#000000', fontWeight: 600 }}>← Check another file</button>
+          padding: '10px 20px', background: '#fff', borderBottom: '2px solid #000000', fontFamily: FONT, fontSize: 12 }}>
+          <button onClick={reset} style={{ marginLeft: 'auto', padding: '6px 14px', cursor: 'pointer',
+            border: '2px solid #000000', background: '#fff', color: '#000000', fontWeight: 700 }}>Check another file</button>
         </nav>
       )}
+      {status && <div style={{ padding: '9px 20px', background: '#fff', borderBottom: '2px solid #1E7A4D',
+        fontFamily: FONT, fontSize: 12, color: '#000000' }}>{status}</div>}
 
-      {status && <div style={{ padding: '9px 20px', background: '#EAF3EE', borderBottom: '1px solid #CFE3D7',
-        fontFamily: FONT, fontSize: 12, color: '#1E5B3E' }}>{status}</div>}
-
-      {stage === 'intake' ? <><MeterBar /><Intake onAnalyze={handleAnalyze} v2={USE_V2} shop={SHOP} /></>
+      {stage === 'intake' ? <><MeterBar /><Intake onAnalyze={handleAnalyze} v2={false} shop={SHOP} /></>
         : stage === 'limit' ? <LimitGate onBack={reset} />
         : stage === 'analyzing' ? <Panel title="Checking your file…" body="One moment." />
         : stage === 'error' ? <Panel title="Couldn't read that file" body={error} />
-        : <ResultView {...job.view} onFix={onFix} onReset={reset} previews={job.previews} fits={job.fits}
-            fitMode={fitMode} onFitMode={setFitMode}
+        : <Result {...job.view} primary={job.view.legacyPrimary} onFix={onFix} onReset={reset} previews={job.previews}
+            fits={job.fits} fitMode={fitMode} onFitMode={setFitMode}
             rotation={rotation} onRotate={rotate} shop={SHOP} source={job.source} />}
 
-      <Footer v2={USE_V2} bgMode={bgMode} setBg={setBg} shop={SHOP} />
+      <Footer shop={SHOP} />
 
       {showLowRes && (
         <LowResModal

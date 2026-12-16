@@ -1,49 +1,72 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Shell, { Meter, shell as sh } from './Shell.jsx';
 import s from './ResultV2.module.css';
-import { ONE_OH_ONE_CONTACT, DONATE_URL, EMAIL_ENDPOINT, SEND_FIX_ENDPOINT, PRINT_PARTNER_NAME, PRINT_PARTNER_URL,
+import { ONE_OH_ONE_CONTACT, EMAIL_ENDPOINT, SEND_FIX_ENDPOINT, PRINT_PARTNER_NAME, PRINT_PARTNER_URL,
   PRINT_PARTNER_REF, PRINT_PARTNER_CODE, PRINT_PARTNER_OFFER, PRINT_PARTNER_BEACON } from '../config.js';
 import { orderLink, countOrderClick } from '../shops.js';
 
-/* Opt-in results view (?ui=v2): a report panel that slides in from the right,
-   WeTransfer-style. Same props as Result.jsx, so App can swap it in cleanly. */
+/* Results: the verdict and every check on one white card, your file on the
+   black panel with each problem numbered where it sits. "What you'll
+   download" renders the real export (bleed and crop marks added). */
 
-const TONE = { ready: '#1E7A4D', fixable: '#B9791C', unverified: '#6B6C74', needs: '#C33C33' };
-const ST = { pass: '#1E7A4D', warn: '#B9791C', unverified: '#6B6C74', fail: '#C33C33' };
-const TAG = { pass: 'OK', warn: 'Fixable', unverified: 'Unchecked', fail: 'Blocker' };
-const ICON = { pass: '✓', warn: '!', unverified: '?', fail: '✕' };
-const VERDICT_PILL = { ready: 'Ready to print', fixable: 'Almost — fixes to go', unverified: 'Couldn’t fully check', needs: 'Needs a change' };
-
+const OK = '#1E7A4D', WARN = '#945600', BAD = '#C8102E', GREY = '#666666';
+const VERDICT = {
+  ready: ['Ready to print', OK],
+  fixable: ['Almost ready', WARN],
+  unverified: ['Couldn’t fully check', GREY],
+  needs: ['Not ready to print', BAD],
+};
 const FIT_META = [
   ['proportional', 'Scaled to fit', 'White space added, nothing cropped.'],
-  ['stretch', 'Stretched', 'Fills exactly — distorts.'],
+  ['stretch', 'Stretched', 'Fills exactly, but distorts.'],
   ['zoom', 'Zoomed to fill', 'Edges get cropped.'],
 ];
+const FIX_MOVE = {
+  'Add bleed': 'Nothing. The download stretches your edges past the cut for you.',
+  'Convert to CMYK': 'Nothing. The download converts it.',
+  'Resize to fit': 'Nothing. The download scales it to your size.',
+  'Rotate to fit': 'Nothing. The download turns it the right way.',
+};
 
-// A fixable "fail" presents as amber, like Result.jsx.
-const keyFor = (row) => (row.status === 'fail' && row.fix ? 'warn' : row.status);
+// Problems first, worst first; they get numbers. Passing checks go last.
+const rank = (r) => (r.status === 'fail' && !r.fix ? 0 : r.fix ? 1 : r.status === 'warn' ? 2 : r.status === 'unverified' ? 3 : 4);
+function word(r) {
+  if (r.status === 'pass') return ['OK', OK];
+  if (r.status === 'fail' && !r.fix) return ['Must fix', BAD];
+  if (r.fix) return ['Handled', WARN];
+  if (r.status === 'warn') return ['Heads-up', WARN];
+  return ['Unchecked', GREY];
+}
+function move(r) {
+  if (r.guidance) return r.guidance;
+  if (r.chooseFit) return 'Pick how it fits on the right. The download uses your choice.';
+  if (r.fix) return FIX_MOVE[r.fix.label] || 'Nothing. The download handles it.';
+  if (r.status === 'pass') return 'Nothing to do.';
+  return 'Nothing needed. Just know it before you send.';
+}
 
-function CheckRow({ row, onFix }) {
-  const [open, setOpen] = useState(false);
-  const k = keyFor(row);
+const pct = (v) => `${Math.min(97, Math.max(3, v * 100))}%`;
+
+function CheckRow({ row, n, open, nums, onToggle }) {
+  const [w, color] = word(row);
   return (
-    <div className={`${s.card} ${open ? s.open : ''}`} style={{ '--st': ST[k] }}>
-      <button className={s.head} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className={s.sdot}>{ICON[k]}</span>
-        <span className={s.hlabel}>{row.label}</span>
-        <span className={s.hmsg}>{row.msg}</span>
-        <span className={s.htag}>{TAG[k]}</span>
+    <div className={s.row}>
+      <button type="button" className={s.rowHead} aria-expanded={open} onClick={onToggle}>
+        {n ? <span aria-hidden="true" className={`${s.num} ${open ? s.numOn : ''}`}>{n}</span>
+          : <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" fill={OK} /><path d="M6 12.5l4 4 8-9" fill="none" stroke="#ffffff" strokeWidth="2.6" /></svg>}
+        <span className={s.rowText}>
+          <span className={s.rowTitle}>{row.title}</span>
+          <span className={s.rowShort}>{row.short}{row.note ? ` · ${row.note}` : ''}</span>
+        </span>
+        <span className={s.rowWord} style={{ color }}>{w}</span>
       </button>
-      <div className={s.body}>
-        {row.why && <p className={s.why}>{row.why}</p>}
-        {row.data && <div className={s.data}>{row.data}</div>}
-        {row.fix && !row.chooseFit && (
-          <div>
-            <button className={s.fixBtn} onClick={onFix}>{row.fix.label}</button>
-            {row.fix.caveat && <span className={s.caveat}>{row.fix.caveat}</span>}
-          </div>
-        )}
-        {row.guidance && <p className={s.guide}><b>Your move</b>{row.guidance}</p>}
-      </div>
+      {open && (
+        <div className={s.rowBody}>
+          <span>{row.msg}{row.why ? ` ${row.why}` : ''}</span>
+          <span><b className={s.kick}>YOUR MOVE</b>{move(row)}</span>
+          {nums && row.data && <span className={s.numbers}>{row.data}</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -51,7 +74,6 @@ function CheckRow({ row, onFix }) {
 function EmailCapture({ job, verdict }) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState('idle');
-  if (!EMAIL_ENDPOINT) return null;
   const submit = async (e) => {
     e.preventDefault();
     if (!email || state === 'sending') return;
@@ -64,42 +86,36 @@ function EmailCapture({ job, verdict }) {
       setState(res.ok ? 'done' : 'error');
     } catch { setState('error'); }
   };
-  if (state === 'done') return <p className={s.td}>Thanks — we’ll send your report to {email}.</p>;
+  if (state === 'done') return <p className={sh.status} role="status">Thanks. We’ll send your report to {email}.</p>;
   return (
-    <form className={s.mail} onSubmit={submit}>
-      <input className={s.mailIn} type="email" required placeholder="Email me this report"
-        value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email me this report" />
-      <button className={s.mailBtn} type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send it'}</button>
+    <form className={s.inline} onSubmit={submit}>
+      <input className={s.in} type="email" required placeholder="Your email" value={email}
+        onChange={(e) => setEmail(e.target.value)} aria-label="Email me this report" />
+      <button className={s.inBtn} type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send it'}</button>
+      {state === 'error' && <p className={`${sh.status} ${sh.bad} ${s.full}`}>Couldn’t send that. Try again in a moment.</p>}
     </form>
   );
 }
 
-// Opt-in "send this file to 1Oh1 for a fix" — closes the gap where the customer
-// had to re-host or email the file themselves. The check runs entirely in the
-// browser; the file is uploaded ONLY when they fill this in and hit send, with
-// the check results attached so nothing has to be re-typed.
-function SendFix({ source, rows, verdict, job }) {
-  const [open, setOpen] = useState(false);
+// Opt-in "send this file to 1Oh1 to fix". The check runs in the browser; the
+// file uploads ONLY when they fill this in and press send, with the results
+// attached so nothing has to be typed twice.
+function SendFix({ source, rows, verdict, job, onCancel }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
   const [state, setState] = useState('idle'); // idle | sending | done | error
   const [err, setErr] = useState('');
-  if (!SEND_FIX_ENDPOINT || !source || !source.bytes) return null;
 
   const mime = source.kind === 'pdf' ? 'application/pdf'
     : source.imageType === 'png' ? 'image/png'
     : source.imageType === 'tiff' ? 'image/tiff' : 'image/jpeg';
-
-  const summary = (() => {
-    const lines = rows.map((r) => `- ${r.label}: ${r.msg}`);
-    return [
-      `Verdict: ${VERDICT_PILL[verdict] || verdict}`,
-      `File: ${job.file}`,
-      [job.size, job.method].filter(Boolean).join(' · '),
-      '', 'Checks:', ...lines,
-    ].filter((x) => x !== undefined).join('\n');
-  })();
+  const summary = [
+    `Verdict: ${VERDICT[verdict]?.[0] || verdict}`,
+    `File: ${job.file}`,
+    [job.size, job.method].filter(Boolean).join(' · '),
+    '', 'Checks:', ...rows.map((r) => `- ${r.label}: ${r.msg}`),
+  ].join('\n');
 
   const submit = async (e) => {
     e.preventDefault();
@@ -112,7 +128,7 @@ function SendFix({ source, rows, verdict, job }) {
       fd.append('email', email);
       fd.append('_subject', `Will It Print? — fix request: ${source.name}`);
       fd.append('filename', source.name);
-      fd.append('verdict', VERDICT_PILL[verdict] || verdict);
+      fd.append('verdict', VERDICT[verdict]?.[0] || verdict);
       fd.append('check results', summary);
       if (note) fd.append('note', note);
       const res = await fetch(SEND_FIX_ENDPOINT, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
@@ -126,56 +142,67 @@ function SendFix({ source, rows, verdict, job }) {
   };
 
   if (state === 'done') return (
-    <div className={s.sendDone}>
-      <b>Got it — your file’s on its way to 1Oh1.</b>
-      <span>We’ll reach out at {email}. Your file stayed in your browser until you hit send.</span>
-    </div>
+    <p className={sh.status} role="status"><b>Got it. Your file is on its way to 1Oh1.</b> We’ll reach out at {email}.
+      Your file stayed in your browser until you pressed send.</p>
   );
-
-  if (!open) return (
-    <button type="button" className={s.sendOpen} onClick={() => setOpen(true)}>
-      Send this file to 1Oh1 to fix — no re-upload →
-    </button>
-  );
-
   return (
     <form className={s.sendBox} onSubmit={submit}>
-      <p className={s.sendLead}><b>Send it straight to 1Oh1 to fix.</b> The file you just checked uploads directly — no hosting it somewhere or digging up an email.</p>
-      <div className={s.sendRow}>
-        <input className={s.sendIn} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required aria-label="Your name" />
-        <input className={s.sendIn} type="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Your email" />
-      </div>
-      <textarea className={s.sendNote} placeholder="Anything 1Oh1 should know? (optional)" value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Note (optional)" />
-      <div className={s.sendActions}>
-        <button type="submit" className={s.sendBtn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : `Send ${source.name}`}</button>
-        <button type="button" className={s.sendCancel} onClick={() => setOpen(false)}>Cancel</button>
-      </div>
+      <p className={s.sendLead}><b>Send it straight to 1Oh1 to fix.</b> The file you just checked uploads with
+        your results, so there’s nothing to attach.</p>
+      <input className={s.in} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required aria-label="Your name" />
+      <input className={s.in} type="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Your email" />
+      <textarea className={s.in} placeholder="Anything 1Oh1 should know? (optional)" value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Note (optional)" />
+      <button type="submit" className={sh.btn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : `Send ${source.name}`}</button>
+      <button type="button" className={sh.textBtn} onClick={onCancel}>Cancel</button>
       {state === 'error' && (
-        <p className={s.sendErr}>Couldn’t upload{err ? ` (${err})` : ''}. You can email it to <a href="mailto:info@1oh1designllc.com?subject=Will%20It%20Print%3F%20fix%20request">info@1oh1designllc.com</a> instead.</p>
+        <p className={`${sh.status} ${sh.bad}`}>Couldn’t upload{err ? ` (${err})` : ''}. You can email it to{' '}
+          <a href="mailto:info@1oh1designllc.com?subject=Will%20It%20Print%3F%20fix%20request">info@1oh1designllc.com</a> instead.</p>
       )}
-      <p className={s.sendPriv}>Checking stays in your browser. Sending uploads your file to 1Oh1 Design — only when you click send.</p>
+      <p className={sh.small}>Checking stays in your browser. Sending uploads your file to 1Oh1 Design, only when you press send.</p>
     </form>
   );
 }
 
-export default function ResultV2({ job, verdict, headline, sub, primary, rows, onFix, onReset,
-  previews, fits, fitMode, onFitMode, rotation = 0, onRotate, shop = null, headsUp = 0, source = null }) {
-  const tone = TONE[verdict] || TONE.ready;
+export default function ResultV2({ job, verdict, headline, sub, primary, secondary, rows, onFix, onReset,
+  previews, fits, fitMode, onFitMode, rotation = 0, onRotate, shop = null, source = null,
+  pages = [], status = '', canDownload = false, getDownloadPreview = null }) {
+  const sorted = useMemo(() => [...rows].sort((a, b) => rank(a) - rank(b)), [rows]);
+  const numbered = sorted.filter((r) => r.status !== 'pass');
+  const numOf = (r) => numbered.indexOf(r) + 1;
+  const firstOpen = numbered[0]?.id ?? null;
+  const [openId, setOpenId] = useState(firstOpen);
+  const [nums, setNums] = useState(false);
+  const [view, setView] = useState('file'); // file | download
+  const [page, setPage] = useState(0);
+  const [mailOpen, setMailOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [dl, setDl] = useState({ key: null, src: null, state: 'idle' });
+
+  // A new result (new file, or the same file turned) starts fresh.
+  useEffect(() => { setOpenId(firstOpen); setView('file'); setPage(0); setSendOpen(false); }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDl({ key: null, src: null, state: 'idle' }); }, [getDownloadPreview]);
+
   const needsFit = !!fits && rows.some((r) => r.chooseFit);
-  const hasPreview = !!previews && previews.length > 0;
-  const canRotate = !!onRotate && (hasPreview || !!fits);
+  const dlKey = needsFit ? fitMode : 'fill';
+  useEffect(() => {
+    if (view !== 'download' || !getDownloadPreview || dl.key === dlKey) return undefined;
+    let live = true;
+    setDl({ key: dlKey, src: null, state: 'loading' });
+    getDownloadPreview().then((src) => { if (live) setDl({ key: dlKey, src, state: src ? 'ready' : 'error' }); })
+      .catch(() => { if (live) setDl({ key: dlKey, src: null, state: 'error' }); });
+    return () => { live = false; };
+  }, [view, dlKey, getDownloadPreview]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [vWord, vColor] = VERDICT[verdict] || VERDICT.ready;
+
   const orderCfg = shop
     ? { url: shop.website, email: shop.orderEmail, ref: shop.ref, code: shop.code, offer: shop.codeOffer, beacon: shop.clickBeacon, label: shop.orderLabel, name: shop.name }
     : { url: PRINT_PARTNER_URL, email: '', ref: PRINT_PARTNER_REF, code: PRINT_PARTNER_CODE, offer: PRINT_PARTNER_OFFER, beacon: PRINT_PARTNER_BEACON, label: 'Get it printed', name: PRINT_PARTNER_NAME };
   const order = orderLink(orderCfg);
-  const orderLabel = orderCfg.label;
-  const orderNewTab = order.newTab;
+  const newTab = order.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {};
   const onOrderClick = () => countOrderClick(orderCfg.beacon, shop ? shop.id : 'public');
-  const showPrint = (orderCfg.url || orderCfg.email) && (verdict === 'ready' || verdict === 'fixable');
-  // Carry the verdict context to the fix page so its hand-off email can be
-  // pre-filled. The file itself stays in the browser (client-side by design) —
-  // the customer attaches it — but the filename, size, method and the list of
-  // issues all travel across so nothing has to be re-typed.
+  const hasOrder = !!(orderCfg.url || orderCfg.email);
+  const showPrint = hasOrder && (verdict === 'ready' || verdict === 'fixable');
   const fixHref = (() => {
     try {
       const issues = rows.filter((r) => r.status === 'fail' || r.status === 'warn').map((r) => r.label);
@@ -189,132 +216,218 @@ export default function ResultV2({ job, verdict, headline, sub, primary, rows, o
       return q ? `${ONE_OH_ONE_CONTACT}?${q}` : ONE_OH_ONE_CONTACT;
     } catch { return ONE_OH_ONE_CONTACT; }
   })();
+  const canSend = !!SEND_FIX_ENDPOINT && !!source?.bytes;
 
-  // When color is flagged (RGB/mixed), set expectations: the print-ready
-  // download fixes geometry, not color — we don't recolor the file.
-  const colorFlagged = rows.some((r) => r.label === 'Color' && r.status === 'warn');
+  // One button per action. 'fix' hands the file to 1Oh1 (for a shop, to the
+  // shop); 'review' opens the first check we couldn't run; the rest download.
+  const actionBtn = (a, ghost) => {
+    if (!a) return null;
+    const cls = `${sh.btn} ${ghost ? sh.btnGhost : ''}`;
+    if (a.action === 'fix') {
+      if (shop) return hasOrder ? <a className={cls} href={order.href} onClick={onOrderClick} {...newTab}>{shop.orderLabel}</a> : null;
+      return canSend
+        ? <button type="button" className={cls} onClick={() => setSendOpen(true)}>{a.label}</button>
+        : <a className={cls} href={fixHref}>{a.label}</a>;
+    }
+    if (a.action === 'review') {
+      const u = sorted.find((r) => r.status === 'unverified');
+      return <button type="button" className={cls} onClick={() => u && setOpenId(u.id)}>{a.label}</button>;
+    }
+    return <button type="button" className={cls} onClick={onFix}>{a.label}</button>;
+  };
 
-  return (
-    <main className={s.v2} style={{ '--tone': tone }}>
-      {/* LEFT — verdict + primary action, on a frosted panel over the background */}
-      <section className={s.left}>
-        <div className={s.leftIn}>
-          <p className={s.eyebrow}>Proof · <b>{shop ? shop.name : 'will it print?'}</b></p>
-          <h1 className={s.headline}>{headline}</h1>
-          {verdict === 'ready' && headsUp > 0
-            ? <p className={s.subHeads}><span className={s.subHeadsDot}>!</span>{sub}</p>
-            : <p className={s.subline}>{sub}</p>}
-          <button className={`${s.primary} ${primary.kind === 'ghost' ? s.ghost : ''}`} onClick={onFix}>{primary.label}</button>
-          {primary.count && <span className={s.count}>{primary.count}</span>}
-          {colorFlagged && (
-            <p style={{ fontSize: 12.5, lineHeight: 1.5, color: '#5c5c62', margin: '12px 0 0', maxWidth: 340 }}>
-              The download adds bleed, crop marks &amp; sizing — it <b>doesn’t change your colors</b>. To fix RGB, convert to CMYK in your design app, or{' '}
-              <a href={fixHref} style={{ color: 'inherit', textDecoration: 'underline' }}>get the $49 fix</a>.
-            </p>
-          )}
-          {onReset && <button className={s.reset} onClick={onReset}>← Check another file</button>}
+  // --- marks on the preview ---
+  const pg = pages[page] || pages[0];
+  const pins = [];
+  if (pg?.media) {
+    const M = pg.media;
+    for (const r of numbered) {
+      const n = numOf(r);
+      for (const m of r.marks || []) {
+        if (m.page !== page || !m.box) continue;
+        const cx = (m.box.x + m.box.width / 2 - M.x) / M.width;
+        const cy = 1 - (m.box.y + m.box.height / 2 - M.y) / M.height;
+        if (Number.isFinite(cx) && Number.isFinite(cy)) pins.push({ id: `${r.id}-${pins.length}`, row: r, n, left: pct(cx), top: pct(cy) });
+      }
+      if (r.check === 'bleed' && (!r.pages || r.pages.includes(page))) pins.push({ id: `${r.id}-edge`, row: r, n, left: '100%', top: '50%' });
+    }
+  }
+  const pinned = numbered.filter((r) => pins.some((p) => p.row === r));
+  // Where the art should reach (trim grown by the required bleed), and the
+  // trim line itself when it sits inside the page.
+  const bleedRow = rows.find((r) => r.check === 'bleed' && r.req);
+  let bleedBox = null, trimBox = null;
+  if (pg?.media && pg?.trim) {
+    const M = pg.media, T = pg.trim;
+    const box = (x, y, w, h) => ({ left: `${((x - M.x) / M.width) * 100}%`, top: `${((M.y + M.height - (y + h)) / M.height) * 100}%`,
+      width: `${(w / M.width) * 100}%`, height: `${(h / M.height) * 100}%` });
+    if (bleedRow) { const b = bleedRow.req; bleedBox = box(T.x - b, T.y - b, T.width + 2 * b, T.height + 2 * b); }
+    const inset = Math.abs(T.x - M.x) + Math.abs(T.y - M.y) + Math.abs(T.width - M.width) + Math.abs(T.height - M.height);
+    if (inset > 2) trimBox = box(T.x, T.y, T.width, T.height);
+  }
+  const hasPreview = !!previews && previews.length > 0;
+  const fileSrc = hasPreview ? previews[Math.min(page, previews.length - 1)] : null;
+  const canRotate = !!onRotate && (hasPreview || !!fits);
+  const showDl = canDownload && view === 'download';
+
+  const card = (
+    <>
+      <div className={s.verdictBox}>
+        <span className={s.verdict} style={{ color: vColor }}><span aria-hidden="true" style={{ background: vColor }} />{vWord}</span>
+        <h1 className={s.headline}>{headline}</h1>
+        <p className={sh.p}>{sub}</p>
+      </div>
+      {status && <p className={sh.status} role="status">{status}</p>}
+
+      <div>
+        <div className={s.checksHead}>
+          <span className={s.kick}>THE CHECKS</span>
+          <label className={s.numsToggle}>
+            <input type="checkbox" checked={nums} onChange={() => setNums(!nums)} />Show the numbers
+          </label>
         </div>
-      </section>
+        {sorted.map((r) => (
+          <CheckRow key={r.id} row={r} n={r.status !== 'pass' ? numOf(r) : 0} open={openId === r.id} nums={nums}
+            onToggle={() => setOpenId(openId === r.id ? null : r.id)} />
+        ))}
+      </div>
 
-      {/* RIGHT — the report panel that slides in */}
-      <section className={s.right}>
-        <div className={s.panel} style={{ '--tone': tone }}>
-          <div className={s.pHead}>
-            <div style={{ minWidth: 0 }}>
-              <h2 className={s.pTitle}>{job.file}</h2>
-              <p className={s.pSub}>{[job.size, job.method].filter(Boolean).join(' · ')} · checked just now</p>
-            </div>
-            <span className={s.verdict}><b>{ICON[verdict === 'needs' ? 'fail' : verdict === 'ready' ? 'pass' : verdict === 'fixable' ? 'warn' : 'unverified']}</b> {VERDICT_PILL[verdict]}</span>
-          </div>
+      {sendOpen && canSend && !shop ? (
+        <SendFix source={source} rows={rows} verdict={verdict} job={job} onCancel={() => setSendOpen(false)} />
+      ) : (
+        <div className={s.actions}>
+          {actionBtn(primary)}
+          {secondary ? actionBtn(secondary, true)
+            : showPrint && <a className={`${sh.btn} ${sh.btnGhost}`} href={order.href} onClick={onOrderClick} {...newTab}>{orderCfg.label}</a>}
+          {showPrint && orderCfg.code && (
+            <p className={sh.small}>Ordering by phone or email? Mention code <b>{orderCfg.code}</b>{orderCfg.offer ? ` for ${orderCfg.offer}` : ''}.</p>
+          )}
+          {!shop && verdict === 'fixable' && (
+            <p className={sh.small}>Rather hand it off?{' '}
+              <a href={fixHref} onClick={(e) => { if (canSend) { e.preventDefault(); setSendOpen(true); } }}>Have 1Oh1 fix it · $49</a></p>
+          )}
+          {!shop && verdict === 'ready' && <p className={sh.small}>Need your next piece designed? <a href={fixHref}>Work with 1Oh1</a></p>}
+        </div>
+      )}
 
-          {/* Primary action lives only in the sticky left panel now — no duplicate here. */}
-          {showPrint && (
-            <div className={s.orderBlock}>
-              <div className={s.actions}>
-                <a className={`${s.btn} ${s.print}`} href={order.href} onClick={onOrderClick}
-                  {...(orderNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{orderLabel} →</a>
+      <div className={s.links}>
+        {EMAIL_ENDPOINT && !shop
+          ? <button type="button" className={s.link} onClick={() => setMailOpen(!mailOpen)} aria-expanded={mailOpen}>Email me this report</button>
+          : <span />}
+        {onReset && <button type="button" className={s.link} onClick={onReset}>Check another file</button>}
+      </div>
+      {mailOpen && EMAIL_ENDPOINT && !shop && <EmailCapture job={job} verdict={verdict} />}
+
+      <p className={sh.small}><b>Before you print:</b> Will It Print? prepares your file as well as it can but can’t
+        promise how it prints on a given press. Always check a printer’s proof.</p>
+    </>
+  );
+
+  const panel = (
+    <div className={s.panel}>
+      <div className={s.fileHead}>
+        <span className={s.fileName}>{job.file}</span>
+        <span className={s.fileMeta}>{[job.size, job.method && `${job.method} press`].filter(Boolean).join(' · ')}</span>
+      </div>
+      <Meter />
+
+      {canDownload && (
+        <div role="group" aria-label="Preview" className={s.toggle}>
+          <button type="button" aria-pressed={view === 'file'} className={view === 'file' ? s.tOn : ''} onClick={() => setView('file')}>Your file</button>
+          <button type="button" aria-pressed={view === 'download'} className={view === 'download' ? s.tOn : ''} onClick={() => setView('download')}>What you’ll download</button>
+        </div>
+      )}
+
+      <div className={s.stageRow}>
+        <div className={s.stageCol}>
+          {!showDl ? (
+            fileSrc ? (
+              <div className={s.stage}>
+                <div className={s.art}>
+                  <img src={fileSrc} alt={`Your file${previews.length > 1 ? `, page ${page + 1}` : ''} as uploaded`} />
+                  {bleedBox && <span aria-hidden="true" className={s.bleedLine} style={bleedBox} />}
+                  {trimBox && <span aria-hidden="true" className={s.trimLine} style={trimBox} />}
+                  {pins.map((p) => (
+                    <button key={p.id} type="button" className={`${s.pin} ${openId === p.row.id ? s.pinOn : ''}`}
+                      style={{ left: p.left, top: p.top }} aria-label={`Mark ${p.n}: ${p.row.title}, ${p.row.short}`}
+                      onClick={() => setOpenId(p.row.id)}>{p.n}</button>
+                  ))}
+                </div>
               </div>
-              {orderCfg.code && (
-                <p className={s.codeNote}>Ordering by phone or email? Mention code <b>{orderCfg.code}</b>{orderCfg.offer ? ` for ${orderCfg.offer}` : ''}.</p>
-              )}
+            ) : <p className={s.noPrev}>{previews ? 'Preview not available for this file.' : 'Building a preview…'}</p>
+          ) : dl.state === 'ready' ? (
+            <div className={s.stage}><div className={s.art}><img src={dl.src} alt="Your file as the download gives it, with bleed and crop marks added" /></div></div>
+          ) : (
+            <p className={s.noPrev}>{dl.state === 'error' ? 'Couldn’t build a preview of the download. The download itself may still work.' : 'Building your download preview…'}</p>
+          )}
+          {!showDl && previews && previews.length > 1 && (
+            <div className={s.pages} role="group" aria-label="Pages">
+              {previews.map((_, i) => (
+                <button key={i} type="button" aria-pressed={page === i} className={page === i ? s.tOn : ''} onClick={() => setPage(i)}>
+                  {previews.length === 2 ? (i === 0 ? 'Front' : 'Back') : `Page ${i + 1}`}
+                </button>
+              ))}
             </div>
           )}
+        </div>
 
-          <div className={s.previewWrap}>
-            <p className={s.pvLabel}>Preview</p>
-            {/* Wrong-shape file: the main preview mirrors the selected fit mode so
-                you can see what each one actually does to the artwork. */}
-            {needsFit && fits[fitMode] ? (
-              <div className={s.preview}>
-                <img src={fits[fitMode]} alt={`Fit: ${FIT_META.find(([k]) => k === fitMode)?.[1] || fitMode}`} />
-                <div className={s.pvFoot}><span className={s.n}>{FIT_META.find(([k]) => k === fitMode)?.[1] || 'Preview'}</span><span className={s.s}>+ crop marks</span></div>
-              </div>
-            ) : hasPreview ? previews.slice(0, 2).map((src, i) => (
-              <div key={i} className={s.preview}>
-                <img src={src} alt={`Page ${i + 1}`} />
-                <div className={s.pvFoot}><span className={s.n}>Page {i + 1}{previews.length > 1 ? ` of ${previews.length}` : ''}</span><span className={s.s}>+ crop marks</span></div>
-              </div>
-            )) : <div className={s.noPrev}>Preview not available for this file.</div>}
-            {canRotate && (
-              <div className={s.rotBar}>
-                <span>Rotate</span>
-                <button className={s.rotBtn} onClick={() => onRotate(-90)} aria-label="Rotate left">↺</button>
-                <button className={s.rotBtn} onClick={() => onRotate(90)} aria-label="Rotate right">↻</button>
-                <span style={{ letterSpacing: 0 }}>{rotation}°</span>
-              </div>
-            )}
-          </div>
+        <div className={s.side}>
+          {!showDl && pinned.length > 0 && (
+            <>
+              <span className={s.kick}>MARKED ON YOUR FILE</span>
+              {pinned.map((r) => (
+                <button key={r.id} type="button" className={s.key} onClick={() => setOpenId(r.id)}>
+                  <span aria-hidden="true" className={s.keyNum}>{numOf(r)}</span>{r.short}
+                </button>
+              ))}
+            </>
+          )}
+          <span className={`${s.kick} ${s.gap}`}>LINES</span>
+          <span className={s.legend}><svg aria-hidden="true" width="28" height="4" viewBox="0 0 28 4"><path d="M0 2h28" stroke="#00AEEF" strokeWidth="2" strokeDasharray="6 4" /></svg>Bleed: art runs past the cut</span>
+          <span className={s.legend}><svg aria-hidden="true" width="28" height="4" viewBox="0 0 28 4"><path d="M0 2h28" stroke="#ffffff" strokeWidth="1.5" /></svg>Trim: where the blade cuts</span>
+          {showDl && (
+            <>
+              <span className={s.legend}><svg aria-hidden="true" width="28" height="16" viewBox="0 0 28 16"><path d="M10 0v8M0 12h8" stroke="#ffffff" strokeWidth="1.5" /></svg>Crop marks for the cutter</span>
+              <span className={s.note}>The download adds bleed and crop marks{needsFit ? ' and fits it to your size' : ''}. Your images and colors stay as they are.</span>
+            </>
+          )}
 
           {needsFit && (
-            <div className={s.fit}>
-              <p className={s.fitLbl}>Choose how your file fits the ordered size</p>
-              <div className={s.fitRow} role="radiogroup" aria-label="Fit option">
+            <>
+              <span className={`${s.kick} ${s.gap}`}>HOW IT FITS</span>
+              <div role="radiogroup" aria-label="Fit option" className={s.fits}>
                 {FIT_META.map(([k, title, note]) => (
-                  <label key={k} className={`${s.fitOpt} ${fitMode === k ? s.sel : ''}`}>
-                    <input type="radio" name="fitv2" style={{ position: 'absolute', opacity: 0 }}
-                      checked={fitMode === k} onChange={() => onFitMode(k)} />
-                    {fits[k] ? <img src={fits[k]} alt={title} /> : <div style={{ height: 72 }} />}
-                    <span className={s.fitCap}>{title}<span>{note}</span></span>
+                  <label key={k} className={`${s.fit} ${fitMode === k ? s.fitOn : ''}`}>
+                    <input type="radio" name="fitv2" checked={fitMode === k} onChange={() => onFitMode(k)} />
+                    {fits[k] && <img src={fits[k]} alt="" />}
+                    <span><b>{title}</b>{note}</span>
                   </label>
                 ))}
               </div>
-            </div>
+            </>
           )}
 
-          <div className={s.section}>
-            <p className={s.sTitle}>The checks</p>
-            {rows.map((r) => <CheckRow key={r.id} row={r} onFix={onFix} />)}
-          </div>
-
-          {shop ? (
-            <div className={s.extras}>
-              <div className={s.lead}>
-                <span><b>Questions about your order?</b><br />
-                  <span>{shop.name} is here to help — send your file over and we’ll take it from here.</span></span>
-                <a className={s.leadBtn} href={order.href} onClick={onOrderClick} {...(orderNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{shop.orderLabel}</a>
+          {canRotate && (
+            <>
+              <span className={`${s.kick} ${s.gap}`}>TURN IT</span>
+              <div className={s.rot}>
+                <button type="button" onClick={() => onRotate(-90)}>Turn left</button>
+                <button type="button" onClick={() => onRotate(90)}>Turn right</button>
+                <span>{rotation}°</span>
               </div>
-              <p className={s.powered}>Preflight by <a href="https://willitprint.io" target="_blank" rel="noopener noreferrer">Will It Print?</a></p>
-            </div>
-          ) : (
-            <div className={s.extras}>
-              <div className={s.lead}>
-                <span><b>{verdict === 'ready' ? 'Looks print-ready.' : 'Want a pro set of eyes?'}</b><br />
-                  <span>{verdict === 'ready' ? 'Need your next piece designed right the first time?' : '1Oh1 Design can fix the file and hand it back press-ready.'}</span></span>
-                <a className={s.leadBtn} href={fixHref}>{verdict === 'ready' ? 'Work with 1Oh1' : 'Have 1Oh1 fix it'}</a>
-              </div>
-              {verdict !== 'ready' && <SendFix source={source} rows={rows} verdict={verdict} job={job} />}
-              <EmailCapture job={job} verdict={verdict} />
-              <div className={s.supportRow}>
-                {DONATE_URL && <a className={s.donate} href={DONATE_URL} target="_blank" rel="noopener noreferrer">☕ Support the tool</a>}
-                <a className={s.donate} href="mailto:info@1oh1designllc.com?subject=Will%20It%20Print%3F%20feedback">✍ Send feedback</a>
-              </div>
-            </div>
+            </>
           )}
 
-          <p className={s.disc}><b>Before you print:</b> Will It Print? prepares your file to the best of its ability
-            but can’t guarantee how it reproduces on a given press. Always confirm against a printer’s proof.</p>
+          {!shop && (
+            <div className={s.tip}>
+              <span className={s.tipTitle}>New to bleed? It takes a minute.</span>
+              <a className={s.tipBtn} href="/what-is-bleed.html">Read it</a>
+            </div>
+          )}
         </div>
-      </section>
-    </main>
+      </div>
+    </div>
   );
+
+  return <Shell wide shop={shop} card={card} panel={panel} label="Your file" />;
 }

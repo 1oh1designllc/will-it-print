@@ -114,10 +114,17 @@ export async function extractImagesPerPage(bytes) {
         if (!(plw > 0 && plh > 0 && iw > 0 && ih > 0)) continue;
         addBox([0, 0, 1, 1], ctm);                  // images count as ink (incl. backgrounds)
         if (plw > OVERSIZE * pw || plh > OVERSIZE * ph) continue; // excluded from DPI only
+        // Where the image sits on the page (media-origin-relative points, y up),
+        // so the results preview can mark the exact image that's too soft.
+        const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => applyPt(ctm, x, y));
+        const cx = corners.map((q) => q[0] - vx0), cy = corners.map((q) => q[1] - vy0);
+        const bx = Math.min(...cx), by = Math.min(...cy);
         content.push({
           id: `p${p}-img${content.length}`,
           nativeWidthPx: iw, nativeHeightPx: ih,
           placedWidth: plw, placedHeight: plh,
+          bbox: [bx, by].every(Number.isFinite)
+            ? { x: bx, y: by, width: Math.max(...cx) - bx, height: Math.max(...cy) - by } : undefined,
         });
       }
       else if (fn === OPS.constructPath) pending = { bb: a[2], ctm: ctm.slice() };
